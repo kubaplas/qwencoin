@@ -1,0 +1,6 @@
+last_updated = "2026-12-05T19:48:36Z"
+
+[[contracts]]
+name = "QwenCoin"
+package_name = "QwenCoin"
+package_hash = "hash-4e0e57e167b6a92e90956f6f9b2735b2cd98089c2d15f47d2aea0dd469063617"
