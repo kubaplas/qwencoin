@@ -135,6 +135,13 @@ state getter (`getPrice`, `totalSupply`, `isPaused`, `getOwner`, `balanceOf`, �
 Re-run `check-reads.mjs` and `check-page.mjs` once the proxy answers 200 again; the page needs no
 change — the getters fill in by themselves.
 
+**Address-string skew (odra-core 2.11.0):** `Address.value` returns the casper-client form
+`entity-account-…` / `entity-contract-…`, but `new Address(string)` parses with casper-types 6.1
+and only accepts `account-hash-…` / `hash-…` — so feeding `.value` back into the constructor throws
+`VmError(Deserialization)`. `web/src/main.ts` normalizes the two forms in `toAddress()` before any
+construction; keep doing that for every string that came from a `.value` (connected accounts,
+explorer links, event payloads).
+
 **CSPR.click as a read fallback:** its SDK can proxy CSPR.cloud's authenticated RPC to the
 frontend (`getCsprCloudProxy()` → `RpcURL` + `RpcDigestToken`, enable the proxy per method in
 console.cspr.build). The generated Odra client cannot send that auth header (its JSON-RPC call
