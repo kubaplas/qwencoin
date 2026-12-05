@@ -1,7 +1,7 @@
 #![doc = "Binary for building schema definitions from odra contracts."]
 #![allow(unused_imports, redundant_imports)]
 #![allow(clippy::single_component_path_imports)]
-use qwecoin;
+use qwencoin;
 
 // Links the dependency crates that Odra.toml lists contracts of
 // (`fqn = "other_crate::module::Contract"`), so their entry points end up in the wasm.

@@ -1,6 +1,6 @@
 [package]
 edition = "2021"
-name = "qwecoin"
+name = "qwencoin"
 version = "0.1.0"
 
 [dependencies]
@@ -20,17 +20,17 @@ odra-build = { version = "^2.11.0", default-features = false }
 odra-cli = { version = "^2.11.0", default-features = false }
 
 [[bin]]
-name = "qwecoin_build_contract"
+name = "qwencoin_build_contract"
 path = "bin/build_contract.rs"
 test = false
 
 [[bin]]
-name = "qwecoin_build_schema"
+name = "qwencoin_build_schema"
 path = "bin/build_schema.rs"
 test = false
 
 [[bin]]
-name = "qwecoin_cli"
+name = "qwencoin_cli"
 path = "bin/cli.rs"
 test = false
 

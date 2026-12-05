@@ -1,6 +1,6 @@
 //! This example demonstrates how to use the `odra-cli` tool to deploy and interact with a smart contract.
 
-use qwecoin::token::{MyToken, MyTokenInitArgs};
+use qwencoin::token::{MyToken, MyTokenInitArgs};
 use odra::host::HostEnv;
 use odra::prelude::Address;
 use odra::schema::casper_contract_schema::NamedCLType;
@@ -99,7 +99,7 @@ impl ScenarioMetadata for DistributeScenario {
 /// Main function to run the CLI tool.
 pub fn main() {
     OdraCli::new()
-        .about("CLI tool for qwecoin smart contract")
+        .about("CLI tool for qwencoin smart contract")
         .deploy(MyTokenDeployScript)
         .contract::<MyToken>()
         .scenario(DistributeScenario)

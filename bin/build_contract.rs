@@ -2,7 +2,7 @@
 #![no_std]
 #![cfg_attr(target_arch = "wasm32", no_main)]
 #![allow(unused_imports, clippy::single_component_path_imports)]
-use qwecoin;
+use qwencoin;
 
 // Links the dependency crates that Odra.toml lists contracts of
 // (`fqn = "other_crate::module::Contract"`), so their entry points end up in the wasm.
