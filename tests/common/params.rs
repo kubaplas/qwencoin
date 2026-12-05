@@ -1,7 +1,28 @@
 //! Values a step reads out of a sentence, next to the ones `odra-bdd` brings:
 //! `{account}` (Owner, Alice, Bob, Charlie, Dave, Eve) and `{cspr_amount}` (`10`, `0.5`).
 use cucumber::Parameter;
+use odra_bdd::types::token_amount::TokenAmount;
 use std::str::FromStr;
+
+/// An amount of QWEN, 9 decimals: `1000`, `2.5`.
+#[derive(Debug, Clone, Copy, Parameter)]
+#[param(name = "tokens", regex = r"\d+(?:\.\d+)?")]
+pub struct Tokens(TokenAmount<9>);
+
+impl Tokens {
+    /// The amount in base units (1 QWEN = 10^9).
+    pub fn amount(&self) -> odra::casper_types::U256 {
+        self.0.amount()
+    }
+}
+
+impl FromStr for Tokens {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        TokenAmount::<9>::from_str(s).map(Tokens)
+    }
+}
 
 /// A length of time: `10 seconds`, `30 minutes`, `2 hours`, `1 day`.
 #[derive(Debug, Clone, Copy, Parameter)]

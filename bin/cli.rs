@@ -1,108 +1,101 @@
-//! This example demonstrates how to use the `odra-cli` tool to deploy and interact with a smart contract.
+//! Deploys and talks to the `QwenCoin` contract on a live network (NCTL, testnet, mainnet).
 
-use qwencoin::token::{MyToken, MyTokenInitArgs};
-use odra::host::HostEnv;
-use odra::prelude::Address;
-use odra::schema::casper_contract_schema::NamedCLType;
+use qwencoin::token::{QwenCoin, QwenCoinInitArgs};
+use odra::casper_types::U256;
+use odra::host::{HostEnv, InstallConfig};
 use odra_cli::{
+    cspr,
     deploy::DeployScript,
     scenario::{Args, Error, Scenario, ScenarioMetadata},
-    CommandArg, ContractProvider, DeployedContractsContainer,
-    DeployerExt, OdraCli,
+    CommandArg, ContractProvider, DeployedContractsContainer, DeployerExt, OdraCli,
 };
 
-/// Deploys the `MyToken` and adds it to the container.
-pub struct MyTokenDeployScript;
+/// Reads a constructor argument from the environment, falling back to the production default.
+fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}
 
-impl DeployScript for MyTokenDeployScript {
+/// Deploys `QwenCoin` once (idempotently) and adds it to the container.
+///
+/// Constructor arguments come from the environment so a testnet deployment can differ from
+/// production without a code change:
+/// - `QWENCOIN_PRICE_MOTES` — price of one whole token in motes (default: 10 CSPR)
+/// - `QWENCOIN_INITIAL_SUPPLY` — tokens minted to the deployer at init (default: 0, every
+///   token comes from a buy)
+pub struct QwenCoinDeployScript;
+
+impl DeployScript for QwenCoinDeployScript {
     fn deploy(
         &self,
         env: &HostEnv,
         container: &mut DeployedContractsContainer,
     ) -> Result<(), odra_cli::deploy::Error> {
-        let _contract = MyToken::load_or_deploy(
-            &env,
-            MyTokenInitArgs {
-                name: "MYToken".to_string(),
-                symbol: "MT".to_string(),
-                decimals: 10,
-                initial_supply: 100_000_000_000u64.into(),
+        let price_motes = env_or("QWENCOIN_PRICE_MOTES", 10_000_000_000u64);
+        let initial_supply = env_or("QWENCOIN_INITIAL_SUPPLY", 0u64);
+        odra_cli::log(format!(
+            "Deploying QwenCoin: price {price_motes} motes/token, initial supply {initial_supply}"
+        ));
+        let _token = QwenCoin::load_or_deploy_with_cfg(
+            env,
+            None,
+            QwenCoinInitArgs {
+                name: "QwenCoin".to_string(),
+                symbol: "QWEN".to_string(),
+                decimals: 9,
+                initial_supply: U256::from(initial_supply),
+                price: U256::from(price_motes),
             },
+            InstallConfig::upgradable::<QwenCoin>(),
             container,
-            450_000_000_000, // Adjust gas limit as needed
+            // Gas budget: the `gas_costs` test on CasperVM measures the install; this is
+            // that measurement plus ~20% (tune after `ODRA_BACKEND=casper cargo test gas_costs`).
+            cspr!(400),
         )?;
 
         Ok(())
     }
 }
 
-/// Scenario that transfers tokens to three specified recipients.
-pub struct DistributeScenario;
+/// Prints the state the web app shows: owner, price, supply, collected CSPR, paused flag.
+pub struct QwenCoinStatusScenario;
 
-impl Scenario for DistributeScenario {
+impl Scenario for QwenCoinStatusScenario {
     fn args(&self) -> Vec<CommandArg> {
-        vec![
-            CommandArg::new("r1", "Recipient 1 address", NamedCLType::Key).required(),
-            CommandArg::new("r2", "Recipient 2 address", NamedCLType::Key),
-            CommandArg::new("r3", "Recipient 3 address", NamedCLType::Key),
-            CommandArg::new(
-                "amount",
-                "Amount to mint for each recipient",
-                NamedCLType::U256,
-            ).required(),
-        ]
+        vec![]
     }
 
     fn run(
         &self,
         env: &HostEnv,
         container: &DeployedContractsContainer,
-        args: Args,
+        _args: Args,
     ) -> Result<(), Error> {
-        let mut contract = container.contract_ref::<MyToken>(env)?;
-        let recipient1 = args.get_single::<Address>("r1")?;
-        let recipient2 = args.get_single::<Address>("r2");
-        let recipient3 = args.get_single::<Address>("r3");
-        let amount = args.get_single("amount").unwrap_or(1_000_000_000u64.into());
-
-        env.set_gas(50_000_000);
-        contract.transfer(&recipient1, &amount);
-        assert!(contract.balance_of(&recipient1) == amount);
-
-        match recipient2 {
-            Ok(recipient2) => {
-                env.set_gas(50_000_000);
-                contract.transfer(&recipient2, &amount);
-                assert!(contract.balance_of(&recipient2) == amount);
-            }
-            _ => println!("No second recipient provided, skipping transfer for recipient 2."),
-        }
-        match recipient3 {
-            Ok(recipient3) => {
-                env.set_gas(50_000_000);
-                contract.transfer(&recipient3, &amount);
-                assert_eq!(contract.balance_of(&recipient3), amount);
-            }
-            _ => println!("No third recipient provided, skipping transfer for recipient 3."),
-        }
-
+        let token = container.contract_ref::<QwenCoin>(env)?;
+        odra_cli::log(format!(
+            "QwenCoin: owner {}, price {} motes/token, supply {} base units, contract balance {} motes, paused {}",
+            token.get_owner().to_string(),
+            token.get_price(),
+            token.total_supply(),
+            token.contract_balance(),
+            token.is_paused(),
+        ));
         Ok(())
     }
 }
 
-impl ScenarioMetadata for DistributeScenario {
-    const NAME: &'static str = "distribute";
+impl ScenarioMetadata for QwenCoinStatusScenario {
+    const NAME: &'static str = "status";
     const DESCRIPTION: &'static str =
-        "Distributes tokens to three specified recipients by transferring a specified amount for each";
+        "Print the QwenCoin owner, price, supply, collected CSPR and paused flag";
 }
 
 /// Main function to run the CLI tool.
 pub fn main() {
     OdraCli::new()
         .about("CLI tool for qwencoin smart contract")
-        .deploy(MyTokenDeployScript)
-        .contract::<MyToken>()
-        .scenario(DistributeScenario)
+        .deploy(QwenCoinDeployScript)
+        .contract::<QwenCoin>()
+        .scenario(QwenCoinStatusScenario)
         .build()
         .run();
 }
