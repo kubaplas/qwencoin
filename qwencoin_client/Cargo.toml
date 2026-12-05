@@ -1,0 +1,26 @@
+[package]
+description = "Wasm client"
+edition = "2021"
+name = "qwencoin-wasm-client"
+
+[dependencies]
+odra-wasm-client = { version = "^2.11.0", default-features = false }
+odra-core = { version = "^2.11.0", default-features = false }
+odra-wasm-client-builder = { version = "^2.11.0", optional = true, default-features = false }
+serde = { version = "1.0.195", default-features = false }
+serde_json = { version = "1.0.113", default-features = false }
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "qwencoin_wasm_client"
+path = "src/lib.rs"
+
+[features]
+client = []
+codegen = ["odra-wasm-client-builder"]
+default = ["client"]
+
+[[bin]]
+name = "codegen"
+path = "src/main.rs"
+required-features = ["codegen"]
