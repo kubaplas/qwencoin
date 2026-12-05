@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QwenCoin — buy QWEN with CSPR</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- CSPR.click draws its wallet dialogs here. Keep it, and keep #root next to it. -->
+    <div id="csprclick-ui"></div>
+    <div id="root">
+      <header>
+        <h1>QwenCoin</h1>
+        <p class="tagline">Buy QWEN with CSPR</p>
+        <div class="account">
+          <span id="network" class="tag"></span>
+          <a id="account" target="_blank" rel="noopener noreferrer"></a>
+          <button id="connect">Connect wallet</button>
+          <button id="disconnect" class="quiet" hidden>Disconnect</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="card" id="state-card">
+          <p class="label">Token</p>
+          <p><span id="token-name">QwenCoin</span> (<span id="token-symbol">QWEN</span>)</p>
+          <dl class="stats">
+            <dt>Price</dt><dd id="price">…</dd>
+            <dt>Total supply</dt><dd id="supply">…</dd>
+            <dt>Collected CSPR</dt><dd id="pot">…</dd>
+            <dt>Buying</dt><dd id="paused">…</dd>
+          </dl>
+        </section>
+
+        <section class="card" id="buy-card">
+          <p class="label">Buy QWEN</p>
+          <form id="buy-form">
+            <input id="amount" type="text" inputmode="decimal" placeholder="Amount in CSPR" autocomplete="off" />
+            <button type="submit" id="buy-button">Buy</button>
+          </form>
+          <p class="hint" id="buy-hint">…</p>
+          <p class="hint" id="balance">Your QWEN balance: …</p>
+        </section>
+
+        <section class="card" id="admin-card" hidden>
+          <p class="label">Admin</p>
+          <form id="price-form">
+            <input id="new-price" type="text" inputmode="decimal" placeholder="New price in CSPR" autocomplete="off" />
+            <button type="submit">Set price</button>
+          </form>
+          <div class="buttons">
+            <button id="pause-button">Pause buying</button>
+            <button id="unpause-button">Unpause buying</button>
+          </div>
+          <form id="withdraw-form">
+            <input id="withdraw-to" type="text" placeholder="To (account hash)" autocomplete="off" />
+            <input id="withdraw-amount" type="text" inputmode="decimal" placeholder="Amount in CSPR" autocomplete="off" />
+            <button type="submit">Withdraw</button>
+          </form>
+          <p class="hint" id="admin-hint">You are the contract owner.</p>
+        </section>
+
+        <p id="status" role="status"></p>
+      </main>
+
+      <footer>
+        Contract: <a id="contract-link" target="_blank" rel="noopener noreferrer"></a>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
