@@ -20,6 +20,7 @@ const GAS_ADMIN = 10;
 
 let casper: Casper;
 let contract: QwenCoinWasmClient;
+let contractAddress: Address;
 let priceMotes = 0n; // price of one whole QWEN, in motes
 let decimals = 9;
 
@@ -49,32 +50,47 @@ function fmtTokens(baseUnits: bigint): string {
 const fmtCsprU256 = (motes: U256, precision = 2) =>
   `${motes.formatter(9).fmtWithPrecision(precision)} CSPR`;
 
-/** Reads the contract and draws it. Called at start and after every successful transaction. */
+/** Reads the contract and draws it. Called at start and after every successful transaction.
+ *
+ * Each read fails on its own: the state getters are simulated through the Odra speculative RPC
+ * proxy, while the collected CSPR comes from a plain state query (`client.getBalance`) that the
+ * regular RPC proxy serves — so one outage does not blank the whole card. */
 async function refresh() {
   prepareRead();
-  const [price, supply, pot, paused, owner] = await Promise.all([
+  const [price, supply, paused, owner, pot] = await Promise.allSettled([
     contract.getPrice(),
     contract.totalSupply(),
-    contract.contractBalance(),
     contract.isPaused(),
     contract.getOwner(),
+    casper.client.getBalance(contractAddress),
   ]);
-  priceMotes = price.toBigInt();
-  $("price").textContent = fmtCsprU256(price);
-  $("supply").textContent = fmtTokens(supply.toBigInt());
-  $("pot").textContent = formatCspr(pot);
-  $("paused").textContent = paused ? "paused" : "open";
+  const ok = <T>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfilled" ? r.value : null);
+  const price_ = ok(price);
+  const supply_ = ok(supply);
+  const paused_ = ok(paused);
+  const owner_ = ok(owner);
+  const pot_ = ok(pot);
+
+  if (price_) priceMotes = price_.toBigInt();
+  $("price").textContent = price_ ? fmtCsprU256(price_) : "…";
+  $("supply").textContent = supply_ ? fmtTokens(supply_.toBigInt()) : "…";
+  $("pot").textContent = pot_ ? formatCspr(pot_) : "…";
+  $("paused").textContent = paused_ === null ? "…" : paused_ ? "paused" : "open";
 
   const account = currentAccount();
-  const isAdmin = !!account && owner.value === account.address.value;
+  const isAdmin = !!account && owner_ !== null && owner_.value === account.address.value;
   $("admin-card").hidden = !isAdmin;
   $("buy-hint").textContent = isAdmin
     ? "You are the owner: the price and the pause switch are in the Admin card."
-    : `1 QWEN costs ${fmtCsprU256(price)}. Deposits below one QWEN are refused.`;
+    : price_
+      ? `1 QWEN costs ${fmtCsprU256(price_)}. Deposits below one QWEN are refused.`
+      : "1 QWEN costs … — the price read is unavailable right now.";
 
   if (account) {
-    const balance = await contract.balanceOf(new Address(account.address.value));
-    $("balance").textContent = `Your QWEN balance: ${fmtTokens(balance.toBigInt())}`;
+    const balance = await contract.balanceOf(new Address(account.address.value)).catch(() => null);
+    $("balance").textContent = balance
+      ? `Your QWEN balance: ${fmtTokens(balance.toBigInt())}`
+      : "Your QWEN balance: … (read unavailable)";
   } else {
     $("balance").textContent = "Your QWEN balance: … (connect a wallet)";
   }
@@ -163,6 +179,7 @@ async function main() {
   casper = await startCasper("QwenCoin — buy QWEN with CSPR", { onAccount, onTransaction });
   const info = casper.contracts.get("QwenCoin");
   contract = new QwenCoinWasmClient(casper.client, info.address);
+  contractAddress = info.address;
 
   const link = $<HTMLAnchorElement>("contract-link");
   link.textContent = short(info.package_hash);
