@@ -47,9 +47,9 @@ impl DeployScript for QwenCoinDeployScript {
             },
             InstallConfig::upgradable::<QwenCoin>(),
             container,
-            // Gas budget: the `gas_costs` test on CasperVM measures the install; this is
-            // that measurement plus ~20% (tune after `ODRA_BACKEND=casper cargo test gas_costs`).
-            cspr!(400),
+            // Gas budget: the CasperVM `gas_costs` test measures the install at 337.44 CSPR;
+            // this is that plus ~20% (re-measure after changing the contract).
+            cspr!(410),
         )?;
 
         Ok(())
