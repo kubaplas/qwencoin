@@ -208,13 +208,21 @@ async function main() {
     transact(() => send(GAS_ADMIN, () => contract.withdraw(recipient, amount)));
   });
 
-  // Token identity never changes; read it once.
-  const [name, symbol] = await Promise.all([contract.name(), contract.symbol()]);
-  decimals = await contract.decimals();
-  $("token-name").textContent = name;
-  $("token-symbol").textContent = symbol;
+  // Token identity never changes; read it once. A failed read (e.g. the RPC proxy being down)
+  // must not stop the page: the static defaults stay, and the status line reports the error.
+  try {
+    const [name, symbol] = await Promise.all([contract.name(), contract.symbol()]);
+    decimals = await contract.decimals();
+    $("token-name").textContent = name;
+    $("token-symbol").textContent = symbol;
+  } catch (e) {
+    console.error(e);
+  }
 
-  await refresh();
+  await refresh().catch((e) => {
+    console.error(e);
+    setStatus(`Contract state unavailable: ${e}`, "err");
+  });
 }
 
 main().catch((e) => {
