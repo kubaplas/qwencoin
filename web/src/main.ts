@@ -7,6 +7,7 @@ import {
   QwenCoinWasmClient,
   TransactionResult,
   U256,
+  U512,
 } from "contract-client";
 import { Casper, currentAccount, formatCspr, parseCspr, prepareRead, send, short, startCasper } from "./casper";
 import { NETWORK_NAME, accountUrl, contractUrl, transactionUrl } from "./network";
@@ -50,6 +51,19 @@ function fmtTokens(baseUnits: bigint): string {
 const fmtCsprU256 = (motes: U256, precision = 2) =>
   `${motes.formatter(9).fmtWithPrecision(precision)} CSPR`;
 
+/**
+ * odra-core 2.11.0 formats addresses as `entity-account-…` / `entity-contract-…` (the
+ * casper-client EntityAddr form), but its parser only accepts the casper-types prefixes
+ * `account-hash-…` / `hash-…`, so a string taken from `.value` fails to parse back. Normalize
+ * the two forms before handing a string to `new Address(...)`.
+ */
+function toAddress(value: string): Address {
+  const normalized = value
+    .replace(/^entity-account-/, "account-hash-")
+    .replace(/^entity-contract-/, "hash-");
+  return new Address(normalized);
+}
+
 /** Reads the contract and draws it. Called at start and after every successful transaction.
  *
  * Each read fails on its own: the state getters are simulated through the Odra speculative RPC
@@ -87,7 +101,12 @@ async function refresh() {
       : "1 QWEN costs … — the price read is unavailable right now.";
 
   if (account) {
-    const balance = await contract.balanceOf(new Address(account.address.value)).catch(() => null);
+    let balance: U512 | null = null;
+    try {
+      balance = await contract.balanceOf(toAddress(account.address.value));
+    } catch {
+      // An address form the client cannot parse: show the hint instead of failing the refresh.
+    }
     $("balance").textContent = balance
       ? `Your QWEN balance: ${fmtTokens(balance.toBigInt())}`
       : "Your QWEN balance: … (read unavailable)";
@@ -221,7 +240,7 @@ async function main() {
       setStatus("Enter the recipient account hash and an amount in CSPR", "err");
       return;
     }
-    const recipient = new Address(to);
+    const recipient = toAddress(to);
     transact(() => send(GAS_ADMIN, () => contract.withdraw(recipient, amount)));
   });
 
