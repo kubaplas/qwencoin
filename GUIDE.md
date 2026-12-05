@@ -11,7 +11,7 @@ the collected CSPR. A web app at the address below lets anyone buy with a wallet
 | Contract (testnet) | <https://testnet.cspr.live/contract-package/4e0e57e167b6a92e90956f6f9b2735b2cd98089c2d15f47d2aea0dd469063617> |
 | Tradable on | <https://testnet.cspr.trade> (QWEN/CSPR pool, opened with the deployer) |
 | Network | Casper testnet (`casper-test`), node `https://node.testnet.casper.network` |
-| CSPR.click app id | `TODO` (registered for domain `kubaplas.github.io`, testnet) |
+| CSPR.click app id | `c0ec1653-18b0-45aa-bdb7-1bbeefac` (registered for domain `kubaplas.github.io`, testnet) |
 | Repo | <https://github.com/kubaplas/qwencoin> (public; `keys/` and `*.env` are git-ignored) |
 
 ## The contract
@@ -123,12 +123,25 @@ script after every page change or contract re-deploy.
 
 The Odra speculative RPC proxies (`testnet-speculative-rpc.odra.dev`,
 `mainnet-speculative-rpc.odra.dev`) answered **404** on 2026-12-05 while the regular RPC proxies
-worked — an Odra infrastructure outage, not a project bug. Until they recover:
+worked — an Odra infrastructure outage, not a project bug. The generated client simulates every
+state getter (`getPrice`, `totalSupply`, `isPaused`, `getOwner`, `balanceOf`, …) with
+`speculative_exec` on that proxy, so until it recovers:
 
-- the web app loads but its state reads fail (the page shows `…`),
+- the page shows `…` for price, supply, paused, owner and your QWEN balance, but **does** show the
+  collected CSPR (read through the regular RPC) and **does** accept buys and admin actions
+  (wallet transactions, no proxy involved);
 - `check-reads.mjs` fails with the same 404.
 
-Re-run `check-reads.mjs` and `check-page.mjs` once the proxy answers 200 again, then publish.
+Re-run `check-reads.mjs` and `check-page.mjs` once the proxy answers 200 again; the page needs no
+change — the getters fill in by themselves.
+
+**CSPR.click as a read fallback:** its SDK can proxy CSPR.cloud's authenticated RPC to the
+frontend (`getCsprCloudProxy()` → `RpcURL` + `RpcDigestToken`, enable the proxy per method in
+console.cspr.build). The generated Odra client cannot send that auth header (its JSON-RPC call
+sets none), so using it for reads means a hand-rolled fetch layer; the contract-state key encodings
+(price/owner live under an opaque `state` dictionary) make that layer fragile. Kept as the option
+if Odra's proxies stay down; until then reads ride the regular proxy where possible and the
+speculative proxy where not.
 
 ## Mainnet
 
