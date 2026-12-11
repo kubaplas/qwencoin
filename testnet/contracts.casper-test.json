@@ -1,6 +1,6 @@
 {
-  "last_updated": "2026-12-05T19:48:36Z",
+  "last_updated": "2026-12-11T17:16:09Z",
   "contracts": [
-    {"name": "QwenCoin", "package_hash": "hash-4e0e57e167b6a92e90956f6f9b2735b2cd98089c2d15f47d2aea0dd469063617"}
+    {"name": "Qwencoin", "package_hash": "hash-05900d4da41d533ad1d84b5a83bd84bd77a6b8ed545fe9a0ce44b0bd4919e1fe"}
   ]
 }

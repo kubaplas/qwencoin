@@ -3,63 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>QwenCoin — buy QWEN with CSPR</title>
-    <script type="module" crossorigin src="./assets/index-D0yPHCPy.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ByMftkTn.css">
+    <title>Qwencoin — mint QWC for CSPR</title>
+    <script>
+      // Light or dark before the first paint: the visitor's last choice in the CSPR.click bar,
+      // else the system's. The bar's theme switch changes it later (casper.ts).
+      (() => {
+        let theme = null;
+        try { theme = localStorage.getItem("theme"); } catch {}
+        if (theme !== "light" && theme !== "dark")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-DyRvtTqy.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CNS7kEPt.css">
   </head>
   <body>
-    <!-- CSPR.click draws its wallet dialogs here. Keep it, and keep #root next to it. -->
-    <div id="csprclick-ui"></div>
+    <!-- CSPR.click draws its top bar (sign in, account menu, theme, network) and its wallet
+         dialogs in #csprclick-ui. Keep it above #root, outside it. The wrapper paints the bar's
+         colour across the window and centres the bar (style.css). -->
+    <div id="csprclick-ui-wrapper">
+      <div id="csprclick-ui"></div>
+    </div>
     <div id="root">
       <header>
-        <h1>QwenCoin</h1>
-        <p class="tagline">Buy QWEN with CSPR</p>
-        <div class="account">
-          <span id="network" class="tag"></span>
-          <a id="account" target="_blank" rel="noopener noreferrer"></a>
-          <button id="connect">Connect wallet</button>
-          <button id="disconnect" class="quiet" hidden>Disconnect</button>
-        </div>
+        <h1>Qwencoin</h1>
+        <span class="tag">QWC · CEP-18</span>
+        <span class="tag" id="network-tag">…</span>
       </header>
 
       <main>
-        <section class="card" id="state-card">
-          <p class="label">Token</p>
-          <p><span id="token-name">QwenCoin</span> (<span id="token-symbol">QWEN</span>)</p>
-          <dl class="stats">
-            <dt>Price</dt><dd id="price">…</dd>
-            <dt>Total supply</dt><dd id="supply">…</dd>
-            <dt>Collected CSPR</dt><dd id="pot">…</dd>
-            <dt>Buying</dt><dd id="paused">…</dd>
+        <section class="card">
+          <h2>Mint QWC with CSPR</h2>
+          <p class="big" id="price">…</p>
+          <form id="mint-form">
+            <input
+              id="cspr-amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="CSPR to spend, e.g. 2.5"
+            />
+            <button type="submit" id="mint-button">Mint</button>
+          </form>
+          <p class="hint">
+            You receive <strong id="receive">—</strong>. Your balance:
+            <span id="your-balance">–</span> QWC.
+          </p>
+          <p class="hint">
+            The CSPR you spend goes to the token's admin; the minted QWC goes to you.
+            Sign in with the bar above, then approve the transaction in your wallet.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>Token</h2>
+          <dl>
+            <dt>Total supply</dt>
+            <dd><span id="supply">…</span> QWC</dd>
+            <dt>Admin</dt>
+            <dd><a id="admin-link" target="_blank" rel="noopener noreferrer">…</a></dd>
           </dl>
-        </section>
-
-        <section class="card" id="buy-card">
-          <p class="label">Buy QWEN</p>
-          <form id="buy-form">
-            <input id="amount" type="text" inputmode="decimal" placeholder="Amount in CSPR" autocomplete="off" />
-            <button type="submit" id="buy-button">Buy</button>
-          </form>
-          <p class="hint" id="buy-hint">…</p>
-          <p class="hint" id="balance">Your QWEN balance: …</p>
-        </section>
-
-        <section class="card" id="admin-card" hidden>
-          <p class="label">Admin</p>
-          <form id="price-form">
-            <input id="new-price" type="text" inputmode="decimal" placeholder="New price in CSPR" autocomplete="off" />
-            <button type="submit">Set price</button>
-          </form>
-          <div class="buttons">
-            <button id="pause-button">Pause buying</button>
-            <button id="unpause-button">Unpause buying</button>
-          </div>
-          <form id="withdraw-form">
-            <input id="withdraw-to" type="text" placeholder="To (account hash)" autocomplete="off" />
-            <input id="withdraw-amount" type="text" inputmode="decimal" placeholder="Amount in CSPR" autocomplete="off" />
-            <button type="submit">Withdraw</button>
-          </form>
-          <p class="hint" id="admin-hint">You are the contract owner.</p>
         </section>
 
         <p id="status" role="status"></p>
