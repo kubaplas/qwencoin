@@ -1,0 +1,15 @@
+# Written by build-client.sh: odra-storage-reader of the project's Odra version, for the web app.
+[package]
+name = "qwencoin_reader"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+odra-storage-reader = "=2.12.0"
+
+# Not part of the project's workspace.
+[workspace]

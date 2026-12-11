@@ -9,3 +9,11 @@ Cargo.lock
 *.env
 secret_key*.pem
 keys/
+
+# generated contract client: build output
+/*_client/target
+/*_client/pkg-web
+
+# storage reader for the web app: build output
+/*_reader/target
+/*_reader/pkg-web

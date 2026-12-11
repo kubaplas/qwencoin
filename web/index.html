@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Qwencoin — mint QWC for CSPR</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <script>
+      // Light or dark before the first paint: the visitor's last choice in the CSPR.click bar,
+      // else the system's. The bar's theme switch changes it later (casper.ts).
+      (() => {
+        let theme = null;
+        try { theme = localStorage.getItem("theme"); } catch {}
+        if (theme !== "light" && theme !== "dark")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- CSPR.click draws its top bar (sign in, account menu, theme, network) and its wallet
+         dialogs in #csprclick-ui. Keep it above #root, outside it. The wrapper paints the bar's
+         colour across the window and centres the bar (style.css). -->
+    <div id="csprclick-ui-wrapper">
+      <div id="csprclick-ui"></div>
+    </div>
+    <div id="root">
+      <header>
+        <h1>Qwencoin</h1>
+        <span class="tag">QWC · CEP-18</span>
+        <span class="tag" id="network-tag">…</span>
+      </header>
+
+      <main>
+        <section class="card">
+          <h2>Mint QWC with CSPR</h2>
+          <p class="big" id="price">…</p>
+          <form id="mint-form">
+            <input
+              id="cspr-amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="CSPR to spend, e.g. 2.5"
+            />
+            <button type="submit" id="mint-button">Mint</button>
+          </form>
+          <p class="hint">
+            You receive <strong id="receive">—</strong>. Your balance:
+            <span id="your-balance">–</span> QWC.
+          </p>
+          <p class="hint">
+            The CSPR you spend goes to the token's admin; the minted QWC goes to you.
+            Sign in with the bar above, then approve the transaction in your wallet.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>Token</h2>
+          <dl>
+            <dt>Total supply</dt>
+            <dd><span id="supply">…</span> QWC</dd>
+            <dt>Admin</dt>
+            <dd><a id="admin-link" target="_blank" rel="noopener noreferrer">…</a></dd>
+          </dl>
+        </section>
+
+        <p id="status" role="status"></p>
+      </main>
+
+      <footer>
+        Contract: <a id="contract-link" target="_blank" rel="noopener noreferrer"></a>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
