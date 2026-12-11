@@ -2,4 +2,4 @@
 #![cfg_attr(not(test), no_main)]
 extern crate alloc;
 
-pub mod token;
+pub mod qwencoin;

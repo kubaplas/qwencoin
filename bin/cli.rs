@@ -1,56 +1,81 @@
-//! This example demonstrates how to use the `odra-cli` tool to deploy and interact with a smart contract.
+//! Deploys and interacts with the Qwencoin contract on a livenet.
+//!
+//! Deploy: `cargo run --bin qwencoin_cli -- deploy`
+//! Mint:   `cargo run --bin qwencoin_cli -- scenario mint --cspr 2cspr`
+//! Info:   `cargo run --bin qwencoin_cli -- scenario info`
 
-use qwencoin::token::{MyToken, MyTokenInitArgs};
-use odra::host::HostEnv;
-use odra::prelude::Address;
+use qwencoin::qwencoin::{Qwencoin, QwencoinInitArgs};
+use odra::casper_types::{U256, U512};
+use odra::host::{HostEnv, HostRef, InstallConfig};
 use odra::schema::casper_contract_schema::NamedCLType;
 use odra_cli::{
+    cspr,
     deploy::DeployScript,
     scenario::{Args, Error, Scenario, ScenarioMetadata},
-    CommandArg, ContractProvider, DeployedContractsContainer,
-    DeployerExt, OdraCli,
+    CommandArg, ContractProvider, DeployedContractsContainer, DeployerExt, OdraCli,
 };
 
-/// Deploys the `MyToken` and adds it to the container.
-pub struct MyTokenDeployScript;
+/// QWC decimals: 1 QWC = 10^12 raw units.
+const DECIMALS: u8 = 12;
 
-impl DeployScript for MyTokenDeployScript {
+/// Reads a number from the environment, falling back to the production default.
+fn env_or<T: std::str::FromStr>(name: &str, default: T) -> T {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}
+
+/// Raw QWC per whole QWC (10^DECIMALS).
+fn unit() -> U256 {
+    let mut factor = U256::from(1u64);
+    for _ in 0..DECIMALS {
+        factor *= U256::from(10u64);
+    }
+    factor
+}
+
+/// Deploys Qwencoin upgradable, or loads it from `resources/<chain>-contracts.toml`.
+pub struct QwencoinDeployScript;
+
+impl DeployScript for QwencoinDeployScript {
     fn deploy(
         &self,
         env: &HostEnv,
         container: &mut DeployedContractsContainer,
     ) -> Result<(), odra_cli::deploy::Error> {
-        let _contract = MyToken::load_or_deploy(
-            &env,
-            MyTokenInitArgs {
-                name: "MYToken".to_string(),
-                symbol: "MT".to_string(),
-                decimals: 10,
-                initial_supply: 100_000_000_000u64.into(),
+        let initial_supply = env_or("QWC_INITIAL_SUPPLY", 1_000_000u64);
+        let qwc_per_cspr = env_or("QWC_PER_CSPR", 10_000u64);
+        let unit = unit();
+        odra_cli::log(format!(
+            "Deploying Qwencoin: {initial_supply} QWC initial supply to the admin, {qwc_per_cspr} QWC per 1 CSPR"
+        ));
+        let _contract = Qwencoin::load_or_deploy_with_cfg(
+            env,
+            None,
+            QwencoinInitArgs {
+                name: "Qwencoin".to_string(),
+                symbol: "QWC".to_string(),
+                decimals: DECIMALS,
+                initial_supply: U256::from(initial_supply) * unit,
+                tokens_per_cspr: U256::from(qwc_per_cspr) * unit,
             },
+            InstallConfig::upgradable::<Qwencoin>(),
             container,
-            450_000_000_000, // Adjust gas limit as needed
+            cspr!(400), // measured 333.17 CSPR on the Casper VM + margin
         )?;
-
         Ok(())
     }
 }
 
-/// Scenario that transfers tokens to three specified recipients.
-pub struct DistributeScenario;
+/// Mints QWC for the caller: pay CSPR, receive QWC at the contract's price.
+pub struct MintScenario;
 
-impl Scenario for DistributeScenario {
+impl Scenario for MintScenario {
     fn args(&self) -> Vec<CommandArg> {
-        vec![
-            CommandArg::new("r1", "Recipient 1 address", NamedCLType::Key).required(),
-            CommandArg::new("r2", "Recipient 2 address", NamedCLType::Key),
-            CommandArg::new("r3", "Recipient 3 address", NamedCLType::Key),
-            CommandArg::new(
-                "amount",
-                "Amount to mint for each recipient",
-                NamedCLType::U256,
-            ).required(),
-        ]
+        vec![CommandArg::new(
+            "cspr",
+            "CSPR to spend for the mint, e.g. `2cspr` or a number of motes",
+            NamedCLType::U512,
+        )
+        .required()]
     }
 
     fn run(
@@ -59,50 +84,64 @@ impl Scenario for DistributeScenario {
         container: &DeployedContractsContainer,
         args: Args,
     ) -> Result<(), Error> {
-        let mut contract = container.contract_ref::<MyToken>(env)?;
-        let recipient1 = args.get_single::<Address>("r1")?;
-        let recipient2 = args.get_single::<Address>("r2");
-        let recipient3 = args.get_single::<Address>("r3");
-        let amount = args.get_single("amount").unwrap_or(1_000_000_000u64.into());
-
-        env.set_gas(50_000_000);
-        contract.transfer(&recipient1, &amount);
-        assert!(contract.balance_of(&recipient1) == amount);
-
-        match recipient2 {
-            Ok(recipient2) => {
-                env.set_gas(50_000_000);
-                contract.transfer(&recipient2, &amount);
-                assert!(contract.balance_of(&recipient2) == amount);
-            }
-            _ => println!("No second recipient provided, skipping transfer for recipient 2."),
-        }
-        match recipient3 {
-            Ok(recipient3) => {
-                env.set_gas(50_000_000);
-                contract.transfer(&recipient3, &amount);
-                assert_eq!(contract.balance_of(&recipient3), amount);
-            }
-            _ => println!("No third recipient provided, skipping transfer for recipient 3."),
-        }
-
+        let contract = container.contract_ref::<Qwencoin>(env)?;
+        let amount = args.get_single::<U512>("cspr")?;
+        env.set_gas(cspr!(12)); // measured 9.03 CSPR on the Casper VM + margin
+        contract.with_tokens(amount).mint();
+        let balance = contract.balance_of(&env.get_account(0));
+        odra_cli::log(format!("Minted: QWC balance is now {balance} raw units"));
         Ok(())
     }
 }
 
-impl ScenarioMetadata for DistributeScenario {
-    const NAME: &'static str = "distribute";
+impl ScenarioMetadata for MintScenario {
+    const NAME: &'static str = "mint";
     const DESCRIPTION: &'static str =
-        "Distributes tokens to three specified recipients by transferring a specified amount for each";
+        "Mints QWC for the caller by paying CSPR at the contract's price";
+}
+
+/// Prints the token's identity, admin, minting price and total supply.
+pub struct InfoScenario;
+
+impl Scenario for InfoScenario {
+    fn args(&self) -> Vec<CommandArg> {
+        vec![]
+    }
+
+    fn run(
+        &self,
+        env: &HostEnv,
+        container: &DeployedContractsContainer,
+        _args: Args,
+    ) -> Result<(), Error> {
+        let contract = container.contract_ref::<Qwencoin>(env)?;
+        let name = contract.name();
+        let symbol = contract.symbol();
+        let admin = contract.admin();
+        let price = contract.tokens_per_cspr();
+        let supply = contract.total_supply();
+        odra_cli::log(format!("{name} ({symbol})"));
+        odra_cli::log(format!("Admin: {admin:?}"));
+        odra_cli::log(format!("Price: {price} raw QWC per 1 CSPR"));
+        odra_cli::log(format!("Total supply: {supply} raw QWC"));
+        Ok(())
+    }
+}
+
+impl ScenarioMetadata for InfoScenario {
+    const NAME: &'static str = "info";
+    const DESCRIPTION: &'static str =
+        "Shows the token name, admin, minting price and total supply";
 }
 
 /// Main function to run the CLI tool.
 pub fn main() {
     OdraCli::new()
-        .about("CLI tool for qwencoin smart contract")
-        .deploy(MyTokenDeployScript)
-        .contract::<MyToken>()
-        .scenario(DistributeScenario)
+        .about("CLI tool for the Qwencoin contract")
+        .deploy(QwencoinDeployScript)
+        .contract::<Qwencoin>()
+        .scenario(MintScenario)
+        .scenario(InfoScenario)
         .build()
         .run();
 }
